@@ -1,0 +1,96 @@
+# Shared dimensions for the IMU mount v2 (all mm). Every script starts with
+# include("params.sculta").
+units("mm")
+
+def bx(x0, x1, y0, y1, z0, z1) = box(x1 - x0, y1 - y0, z1 - z0, at=((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
+def zhole(x, y, r, z0, z1) = cyl(r, z1 - z0, segs=segs_hole, at=(x, y, (z0 + z1) / 2))
+def yhole(x, z, r, y0, y1) = cyl(r, y1 - y0, segs=segs_hole, axis=y, at=(x, (y0 + y1) / 2, z))
+# teardrop loop (2D): circle r at (cx, cy) plus a 45 deg point in direction tip_deg,
+# so a horizontal boss prints without supports with the point facing down
+def tear2d(cx, cy, r, tip_deg) = [(cx + r * cos((tip_deg + 45 + i * 270 / 40) * pi / 180), cy + r * sin((tip_deg + 45 + i * 270 / 40) * pi / 180)) for i in range(41)] + [(cx + r * sqrt(2) * cos(tip_deg * pi / 180), cy + r * sqrt(2) * sin(tip_deg * pi / 180))]
+# heat-set insert cutter along +z from z=0 (mouth, chamfered) to z=depth
+def ins_cutter(depth) = cyl(ins_r, depth + 0.5, segs=segs_hole, z0=-0.5) | add(cone(ins_r + ins_chamfer + 0.5, ins_r, ins_chamfer + 0.5, segs=segs_hole, z0=-0.5))
+
+# --- Board: generic MPU-6050 breakout (I2C), measured -----------------------
+board_w = 17.2          # along the header edge
+board_h = 16.65         # header edge -> opposite edge
+board_t = 1.85
+hole_d = 3.0
+hole_dx = 11.0          # hole centres (8.0 edge to edge + 3.0)
+hole_edge = 5.5         # hole line to the edge opposite the header (photo estimate)
+hdr_len = 12.7          # 5-pin 2.54 header
+hdr_h = 2.5             # plastic body above the board
+hdr_in = 1.5            # pin row centre from the header edge
+joint_h = 0.5           # solder joints on the back ("barely protrude")
+
+# --- Board interface (same on both parts) -----------------------------------
+boss_d = 7.5
+boss_r = boss_d / 2
+boss_h = 2.0
+ins_len = 5.7           # M3 heat-set insert length (common size)
+ins_r = 2.0             # insert hole 4.0 dia
+ins_depth = ins_len + 1 # 6.7 from the boss face
+ins_chamfer = 0.4
+m3_r = 1.7              # M3 clearance 3.4 dia
+min_wall = 1.2
+segs_hole = 40
+board_screw_len = 8.0   # M3 x 8 through the board into the insert
+
+# --- Bed clamp (assembly frame: x along the bed front edge, y=0 bed edge /
+#     spine inner face, +y into the bed, z=0 top of the lower jaw, +z up) ----
+bed_alu = 4.25
+bed_stack = 5.25        # alu + magnetic sheet/steel
+jaw_gap = 6.5
+clamp_w = 30.0
+spine_t = 6.0           # 4.7 of insert in the spine + 1.3 floor
+uj_t = 4.0              # upper jaw
+uj_reach = 8.0
+lj_depth = 12.0
+lj_t = ins_len + 1      # 6.7 lower jaw = clamp insert hole depth (through)
+root_ch = 1.0           # 45 deg root chamfers at both inside corners of the C
+clamp_scr_y = 4.0       # clamp screw axis from the bed edge
+clamp_scr_len = 10.0    # M3 x 10
+scr_head_h = 3.0        # M3 socket head
+lead = 0.8              # lead-in chamfer on the jaw tips
+clamp_top = jaw_gap + uj_t      # 10.5
+clamp_bot = -lj_t               # spine and lower jaw end together
+cl_hole_z = clamp_top - 0.5 - hole_edge   # 4.5: board top 0.5 under the clamp top
+# derived under-bed numbers (bed pushed up against the upper jaw)
+alu_under = jaw_gap - bed_stack                 # aluminium underside z = 1.25
+skirt_below_alu = alu_under - clamp_bot         # 7.95 (limit 8)
+clamp_low_z = alu_under - clamp_scr_len - scr_head_h  # screw head bottom, tip on the alu
+low_below_alu = alu_under - clamp_low_z         # 13.0 with M3x10 + 3.0 head
+# zip-tie: side ear on the +x end of the spine (behind it is free air)
+zt_w = 2.0              # window across x
+zt_h = 4.0              # window along z (tie width up to 3.6)
+ear_w = 0.5 + zt_w + 1.5         # 0.5 + window + 1.5 strap wall
+zt_z0 = clamp_bot + 1.3
+zt_z1 = zt_z0 + zt_h
+
+# --- Toolhead bracket (frame: fan centre at x=y=0, +y up, z=0 fan front
+#     face = bracket back face, +z toward the user) ---------------------------
+# Straight diagonal bar on two diagonally opposite fan screws; removed before
+# printing (SHAPER_CALIBRATE runs with the hotend cold, so it may block the fan).
+fan_pitch = 32.0
+fan_size = 40.0
+fan_hole_r = 19.0       # 38 mm fan opening (proxy only)
+fan_scr = fan_pitch / 2 # screws at (-16,-16) and (+16,+16)
+bar_len = fan_pitch * sqrt(2)   # 45.25 between screw centres
+bar_w = 10.0
+bar_t = 5.0
+bar_end_r = 4.0         # round ends: 16 + 4 = 20, inside the fan's +-20 square
+fan_scr_extra = bar_t   # fan screws 5 mm longer
+pad_t = ins_depth + min_wall - boss_h     # 5.9: insert 6.7 + 1.2 floor
+pad_x0 = -(hole_dx / 2 + boss_r + 1.0)    # -10.25
+pad_x1 = hole_dx / 2 + boss_r + 1.0
+br_board_y0 = -board_h / 2                # board centred on the fan, edges on X/Y
+br_hole_y = br_board_y0 + hole_edge       # -2.825
+pad_y0 = br_hole_y - boss_r - 1.4         # -8.0
+pad_y1 = board_h / 2 + 0.175              # 8.5, just above the board's header edge
+# zip-tie tab above the header (left of the bar), tunnel along x
+tab_x1 = 1.5
+tab_y1 = 15.0
+tun_y0 = 9.7            # tunnel 4.0 (y) x 1.8 (z): tie up to 3.6 x 1.3
+tun_y1 = tun_y0 + 4.0
+tun_z0 = min_wall
+tun_z1 = tun_z0 + 1.8

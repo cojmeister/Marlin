@@ -1,0 +1,8 @@
+# Section helper: the clamp assembly clipped to
+# x = 5.5 +- 12 so the renderer's mid-plane section cuts through boss B.
+include("imu_clamp_assembly.sculta")
+_sc = bx(hole_dx / 2 - 12, hole_dx / 2 + 12, -100, 100, -100, 100)
+clamp = clamp | intersect(_sc)
+board = board | intersect(_sc)
+bed = bed | intersect(_sc)
+screws = screws | intersect(_sc)

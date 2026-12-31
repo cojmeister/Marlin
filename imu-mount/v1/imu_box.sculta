@@ -1,0 +1,67 @@
+# IMU box. Evaluate with params.sculta prepended (see build.sh).
+# Frame: x=0 pocket centre, y=0 back-block face (pocket back wall), z=0 bottom.
+# Box outline: x -10.75..16.75 (27.5), y -8.5..14.4 (22.9), z 0..8.5.
+# MOUNTING PATTERN (for the bracket): two vertical M3 inserts (4.0 hole, 5.5 deep)
+# entering from the bottom face at (x, y) = (-5.0, -4.25) and (+5.0, -4.25)
+# in this frame, i.e. 5.75 and 15.75 from the box's -X side and 4.25 from
+# its back (-Y) side. Cap insert: horizontal (+Y into the front face) at
+# x=12.5, z=4.25.
+
+def bx(x0, x1, y0, y1, z0, z1) = box(x1 - x0, y1 - y0, z1 - z0, at=((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
+def zhole(x, y, r, z0, z1) = cyl(r, z1 - z0, segs=segs_hole, at=(x, y, (z0 + z1) / 2))
+def yhole(x, z, r, y0, y1) = cyl(r, y1 - y0, segs=segs_hole, axis=y, at=(x, (y0 + y1) / 2, z))
+
+# ---------------------------------------------------------------- geometry
+_px0 = pocket_x / 2
+_slot = bx(-_px0, _px0, 0, box_y1 + 1, floor_t, slot_top)
+_between_lips = bx(-_px0 + lip_w, _px0 - lip_w, 0, box_y1 + 1, floor_t + 0.5, box_h + 1)
+_front_open = bx(-_px0, _px0, pocket_y - lip_end, box_y1 + 1, floor_t + 0.5, box_h + 1)
+_bores = [zhole(-ins_dx / 2, ins_y, ins_r, -1, ins_depth), zhole(ins_dx / 2, ins_y, ins_r, -1, ins_depth), yhole(cap_ins_x, cap_ins_z, ins_r, pocket_y - ins_depth, box_y1 + 1)]
+imu_box = bx(box_x0, box_x1, box_y0, box_y1, 0, box_h)
+  | cut(_slot)
+  | cut(_between_lips)
+  | cut(_front_open)
+  | cut(_bores)
+
+# ---------------------------------------------------------------- asserts
+_e = 0.01
+_px = pocket_x / 2
+assert grounded(imu_box, z=0), "box sits on z=0"
+assert size_x(imu_box) == box_x1 - box_x0, "box width"
+assert size_y(imu_box) == box_y1 - box_y0, "box length"
+assert size_z(imu_box) == box_h, "box height"
+# pocket width 16.5 (in the slot, under the lips)
+assert clearance(imu_box, bx(-_px + _e, _px - _e, 0.5, 14, floor_t + _e, slot_top - _e)) > 0, "pocket >= 16.5 wide, slot >= 1.55 high"
+assert clearance(imu_box, bx(-_px - _e, _px + _e, 0.5, 14, floor_t + 0.5, slot_top - 0.5)) < 0, "pocket <= 16.5 wide"
+# pocket depth 14.4: back wall at y=0, open front at y=14.4
+assert clearance(imu_box, bx(-_px + _e, _px - _e, _e, 30, floor_t + _e, slot_top - _e)) > 0, "pocket open from y=0 to the front"
+assert clearance(imu_box, bx(-_px + _e, _px - _e, -_e, 5, floor_t + _e, slot_top - _e)) < 0, "back wall at y=0"
+assert clearance(imu_box, bx(box_x0 - 1, box_x1 + 1, pocket_y + _e, 30, -1, box_h + 1)) > 0, "front face at y<=14.4"
+assert clearance(imu_box, bx(box_x0 - 1, box_x1 + 1, pocket_y - _e, 30, -1, box_h + 1)) < 0, "front face at y=14.4"
+# slot height 1.55: floor at 1.6, lip underside at 3.15
+assert clearance(imu_box, bx(-_px + _e, _px - _e, 1, 9, floor_t - _e, floor_t + 1)) < 0, "floor top at 1.6"
+assert clearance(imu_box, bx(-_px + _e, _px - _e, 1, 9, floor_t + 0.5, slot_top + _e)) < 0, "lip underside at 3.15"
+# lips 0.8 wide, ending 4.0 before the open end
+assert clearance(imu_box, bx(-_px + lip_w + _e, _px - lip_w - _e, _e, 30, floor_t + _e, box_h + 1)) > 0, "lips <= 0.8 wide, top open between lips"
+assert clearance(imu_box, bx(-_px + lip_w - _e, _px - lip_w + _e, 1, 9, slot_top + 0.5, box_h + 1)) < 0, "lips >= 0.8 wide"
+assert clearance(imu_box, bx(-_px + _e, _px - _e, pocket_y - lip_end + _e, 30, floor_t + _e, box_h + 1)) > 0, "lips end >= 4.0 before the open end"
+assert clearance(imu_box, bx(-_px + _e, _px - _e, pocket_y - lip_end - _e, 30, slot_top + 0.5, box_h + 1)) < 0, "lips end exactly 4.0 before the open end"
+# mounting inserts: 4.0 dia, 5.5 deep, 10.0 apart, from the bottom
+assert clearance(imu_box, zhole(-ins_dx / 2, ins_y, ins_r - _e, -1, ins_depth - _e)) > 0, "insert A 4.0 x 5.5 at x=-5"
+assert clearance(imu_box, zhole(ins_dx / 2, ins_y, ins_r - _e, -1, ins_depth - _e)) > 0, "insert B 4.0 x 5.5 at x=+5"
+assert clearance(imu_box, zhole(-ins_dx / 2, ins_y, ins_r + _e, -1, 1)) < 0, "insert A dia <= 4.0"
+assert clearance(imu_box, zhole(ins_dx / 2, ins_y, ins_r + _e, -1, 1)) < 0, "insert B dia <= 4.0"
+assert clearance(imu_box, zhole(-ins_dx / 2, ins_y, ins_r - 0.5, -1, ins_depth + _e)) < 0, "insert A depth <= 5.5"
+assert clearance(imu_box, zhole(ins_dx / 2, ins_y, ins_r - 0.5, -1, ins_depth + _e)) < 0, "insert B depth <= 5.5"
+# cap insert: horizontal, 4.0 dia, 5.5 deep from the front face
+assert clearance(imu_box, yhole(cap_ins_x, cap_ins_z, ins_r - _e, pocket_y - ins_depth + _e, 30)) > 0, "cap insert 4.0 x 5.5"
+assert clearance(imu_box, yhole(cap_ins_x, cap_ins_z, ins_r + _e, pocket_y - 1, 30)) < 0, "cap insert dia <= 4.0"
+assert clearance(imu_box, yhole(cap_ins_x, cap_ins_z, ins_r - 0.5, pocket_y - ins_depth - _e, 30)) < 0, "cap insert depth <= 5.5"
+# >= 2.0 plastic around every insert: distance from each insert bore to any
+# empty space other than its own entrance (void = everything not box, not bore)
+_plugs = [zhole(-ins_dx / 2, ins_y, ins_r, -1, ins_depth), zhole(ins_dx / 2, ins_y, ins_r, -1, ins_depth), yhole(cap_ins_x, cap_ins_z, ins_r, pocket_y - ins_depth, pocket_y + 1)]
+_void = bx(box_x0 - 5, box_x1 + 5, box_y0 - 5, box_y1 + 5, 0, box_h + 5) | cut(imu_box | add(_plugs))
+assert clearance(_void, zhole(-ins_dx / 2, ins_y, ins_r, 0.001, ins_depth)) >= ins_wall, "wall around insert A >= 2.0"
+assert clearance(_void, zhole(ins_dx / 2, ins_y, ins_r, 0.001, ins_depth)) >= ins_wall, "wall around insert B >= 2.0"
+_void_f = bx(box_x0 - 5, box_x1 + 5, box_y0 - 5, pocket_y, -5, box_h + 5) | cut(imu_box | add(_plugs))
+assert clearance(_void_f, yhole(cap_ins_x, cap_ins_z, ins_r, pocket_y - ins_depth, pocket_y - 0.001)) >= ins_wall, "wall around cap insert >= 2.0"

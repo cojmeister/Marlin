@@ -1,0 +1,38 @@
+# X assembly check: bracket + box (and cap) bolted on + 40x40x10 fan proxy.
+# Evaluate as params + imu_box + imu_cap + imu_bracket_x + this file (build.sh).
+# Bracket frame: x=0 fan centre, y=0 top screw line, z=0 fan face, fan behind (z<0).
+del("imu_cap")
+box_on = imu_box | move(0, box_on_y, tab_t)
+cap_on = _cap_asm | move(0, box_on_y, tab_t)
+fan = bx(-20, 20, fan_cy - 20, fan_cy + 20, -10, 0)
+  | cut(cyl(fan_hole_r, 30, segs=96, at=(0, fan_cy, 0)))
+  | cut(zhole(-_fx, 0, m3_r, -20, 5)) | cut(zhole(_fx, 0, m3_r, -20, 5))
+  | cut(zhole(-_fx, -fan_pitch, m3_r, -20, 5)) | cut(zhole(_fx, -fan_pitch, m3_r, -20, 5))
+_fan_air = cyl(fan_hole_r, 200, segs=96, at=(0, fan_cy, 0))
+
+# box and cap stay out of the fan opening seen along the fan axis
+assert clearance(box_on, _fan_air) > 0, "box clear of the 38 mm fan circle"
+assert clearance(cap_on, _fan_air) > 0, "cap clear of the 38 mm fan circle"
+assert clearance(imu_bracket_x, _fan_air) > 0, "bracket clear of the 38 mm fan circle"
+# parts seat without interference
+assert clearance(box_on, imu_bracket_x) >= 0, "box seated on the tab"
+assert clearance(fan, imu_bracket_x) >= 0, "bracket back face on the fan"
+assert clearance(box_on, cap_on) >= 0, "cap seated on the box"
+# box screw holes line up with the box inserts (within 0.05)
+assert clearance(zhole(-ins_dx / 2, _bh_y, m3_r - 0.05, -1, tab_t + ins_depth - 0.01), imu_bracket_x) > 0, "screw A passes the bracket"
+assert clearance(zhole(-ins_dx / 2, _bh_y, m3_r - 0.05, -1, tab_t + ins_depth - 0.01), box_on) > 0, "screw A on insert A axis"
+assert clearance(zhole(ins_dx / 2, _bh_y, m3_r - 0.05, -1, tab_t + ins_depth - 0.01), imu_bracket_x) > 0, "screw B passes the bracket"
+assert clearance(zhole(ins_dx / 2, _bh_y, m3_r - 0.05, -1, tab_t + ins_depth - 0.01), box_on) > 0, "screw B on insert B axis"
+# box screw heads (M3 socket head 5.5 x 3.0) bear on the counterbore floor, 0.2 below the back face
+assert clearance(zhole(-ins_dx / 2, _bh_y, 2.75, 0.2, 3.2), imu_bracket_x) >= 0, "head A fits the counterbore"
+assert clearance(zhole(ins_dx / 2, _bh_y, 2.75, 0.2, 3.2), imu_bracket_x) >= 0, "head B fits the counterbore"
+# fan screw heads (M3, 5.5 x 3.0) on the plate front clear the tab
+assert clearance(zhole(-_fx, 0, 2.75, plate_t, plate_t + 3), imu_bracket_x | add(box_on)) >= 0, "fan screw head L clears the tab/box"
+assert clearance(zhole(_fx, 0, 2.75, plate_t, plate_t + 3), imu_bracket_x | add(box_on)) >= 0, "fan screw head R clears the tab/box"
+
+bracket = imu_bracket_x | color(0.85, 0.85, 0.9)
+box_on = box_on | color(0.55, 0.65, 0.8)
+cap_on = cap_on | color(0.9, 0.6, 0.2)
+fan = fan | color(0.2, 0.2, 0.22)
+del("imu_bracket_x")
+del("imu_box")

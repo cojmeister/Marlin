@@ -1,0 +1,62 @@
+# Toolhead (X) bracket: 3 mm plate under the top two 40 mm fan screws, with a
+# 6 mm tab above the fan that carries the IMU box.
+# Evaluate with params.sculta prepended (see build.sh).
+# Frame: x=0 fan centre line, y=0 top fan-screw line (+y up, away from the fan),
+# z=0 back face (rests on the fan / shroud; print face down).
+# Box holes: the box's inserts sit at box-frame (+-5.0, -4.25); the box bottom
+# lies on the tab front (z=6) shifted +12.5 in Y, so the holes are at
+# (x, y) = (-5.0, 8.25) and (+5.0, 8.25): M3 x 8 from the back, heads in
+# 6.2 x 3.2 counterbores, flush with the back face.
+
+def bx(x0, x1, y0, y1, z0, z1) = box(x1 - x0, y1 - y0, z1 - z0, at=((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
+def zhole(x, y, r, z0, z1) = cyl(r, z1 - z0, segs=segs_hole, at=(x, y, (z0 + z1) / 2))
+
+_bh_y = ins_y + box_on_y            # 8.25
+_fx = fan_pitch / 2                 # 16
+
+# ---------------------------------------------------------------- geometry
+_plate = bx(-plate_w / 2, plate_w / 2, plate_y0, plate_y1, 0, plate_t)
+_tab = bx(box_x0, box_x1, tab_y0, tab_y1, 0, tab_t)
+_fan_cut = cyl(fan_cut_r, 20, segs=96, at=(0, fan_cy, 0))
+_holes = [zhole(-_fx, 0, m3_r, -1, 10), zhole(_fx, 0, m3_r, -1, 10), zhole(-ins_dx / 2, _bh_y, m3_r, -1, 10), zhole(ins_dx / 2, _bh_y, m3_r, -1, 10)]
+_cbores = [zhole(-ins_dx / 2, _bh_y, cb_r, -1, cb_depth), zhole(ins_dx / 2, _bh_y, cb_r, -1, cb_depth)]
+imu_bracket_x = _plate
+  | add(_tab)
+  | cut(_fan_cut)
+  | cut(_holes)
+  | cut(_cbores)
+
+# ---------------------------------------------------------------- asserts
+_e = 0.01
+assert grounded(imu_bracket_x, z=0), "back face on z=0"
+assert abs(section_area(imu_bracket_x, 0.05) - section_area(imu_bracket_x, 2.9)) < 0.01, "back face planar (same section at z=0.05 and z=2.9)"
+assert size_z(imu_bracket_x) == tab_t, "tab 6.0 thick"
+assert clearance(imu_bracket_x, bx(-plate_w, plate_w, plate_y0 - 1, tab_y0 - _e, plate_t + _e, 20)) > 0, "plate 3.0 thick"
+assert size_x(imu_bracket_x) == plate_w, "plate 44 wide"
+# fan screw holes: 3.4 dia, 32.0 apart on y=0
+assert clearance(imu_bracket_x, zhole(-_fx, 0, m3_r - _e, -1, 10)) > 0, "fan hole L 3.4 at x=-16"
+assert clearance(imu_bracket_x, zhole(_fx, 0, m3_r - _e, -1, 10)) > 0, "fan hole R 3.4 at x=+16"
+assert clearance(imu_bracket_x, zhole(-_fx, 0, m3_r + _e, -1, 10)) < 0, "fan hole L dia <= 3.4"
+assert clearance(imu_bracket_x, zhole(_fx, 0, m3_r + _e, -1, 10)) < 0, "fan hole R dia <= 3.4"
+# no material inside the 38 mm fan opening
+assert clearance(imu_bracket_x, cyl(fan_hole_r, 100, segs=96, at=(0, fan_cy, 0))) > 0, "fan opening (38 mm) clear"
+# box holes: 3.4 dia, 10.0 apart, counterbored 6.2 x 3.2 from the back
+assert clearance(imu_bracket_x, zhole(-ins_dx / 2, _bh_y, m3_r - _e, -1, 10)) > 0, "box hole A 3.4"
+assert clearance(imu_bracket_x, zhole(ins_dx / 2, _bh_y, m3_r - _e, -1, 10)) > 0, "box hole B 3.4"
+assert clearance(imu_bracket_x, zhole(-ins_dx / 2, _bh_y, m3_r + _e, cb_depth + 0.5, 10)) < 0, "box hole A dia <= 3.4"
+assert clearance(imu_bracket_x, zhole(ins_dx / 2, _bh_y, m3_r + _e, cb_depth + 0.5, 10)) < 0, "box hole B dia <= 3.4"
+assert clearance(imu_bracket_x, zhole(-ins_dx / 2, _bh_y, cb_r - _e, -1, cb_depth - _e)) > 0, "counterbore A 6.2 x 3.2"
+assert clearance(imu_bracket_x, zhole(ins_dx / 2, _bh_y, cb_r - _e, -1, cb_depth - _e)) > 0, "counterbore B 6.2 x 3.2"
+assert clearance(imu_bracket_x, zhole(-ins_dx / 2, _bh_y, cb_r - _e, -1, cb_depth + _e)) < 0, "counterbore A depth <= 3.2"
+assert clearance(imu_bracket_x, zhole(ins_dx / 2, _bh_y, cb_r - _e, -1, cb_depth + _e)) < 0, "counterbore B depth <= 3.2"
+assert clearance(imu_bracket_x, zhole(ins_dx / 2, _bh_y, cb_r + _e, -1, 1)) < 0, "counterbore dia <= 6.2"
+# min wall >= 1.2 around every hole (distance from each bore to empty space
+# inside the part's own thickness slab, holes plugged)
+_fan_plugs = [zhole(-_fx, 0, m3_r, -1, 10), zhole(_fx, 0, m3_r, -1, 10)]
+_box_plugs = [zhole(-ins_dx / 2, _bh_y, m3_r, -1, 10), zhole(ins_dx / 2, _bh_y, m3_r, -1, 10), zhole(-ins_dx / 2, _bh_y, cb_r, -1, cb_depth), zhole(ins_dx / 2, _bh_y, cb_r, -1, cb_depth)]
+_void_p = bx(-60, 60, -60, 60, 0, plate_t) | cut(imu_bracket_x | add(_fan_plugs))
+_void_t = bx(-60, 60, -60, 60, 0, tab_t) | cut(imu_bracket_x | add(_box_plugs))
+assert clearance(_void_p, zhole(-_fx, 0, m3_r, 0.001, plate_t - 0.001)) >= min_wall, "wall around fan hole L >= 1.2"
+assert clearance(_void_p, zhole(_fx, 0, m3_r, 0.001, plate_t - 0.001)) >= min_wall, "wall around fan hole R >= 1.2"
+assert clearance(_void_t, zhole(-ins_dx / 2, _bh_y, cb_r, 0.001, cb_depth) | add(zhole(-ins_dx / 2, _bh_y, m3_r, cb_depth - 0.01, tab_t - 0.001))) >= min_wall, "wall around box hole A >= 1.2"
+assert clearance(_void_t, zhole(ins_dx / 2, _bh_y, cb_r, 0.001, cb_depth) | add(zhole(ins_dx / 2, _bh_y, m3_r, cb_depth - 0.01, tab_t - 0.001))) >= min_wall, "wall around box hole B >= 1.2"

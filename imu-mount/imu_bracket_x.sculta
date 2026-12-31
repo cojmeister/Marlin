@@ -1,0 +1,89 @@
+# Toolhead (X) bracket v3: straight diagonal bar across the front of the 40 mm
+# hotend fan, held by two diagonally opposite fan screws (-16,-16) / (+16,+16).
+# Fit it only for SHAPER_CALIBRATE (hotend cold) and remove it before printing:
+# it blocks part of the fan.
+include("params.sculta")
+# Frame: fan centre x=y=0, +y up, z=0 fan front face = bracket back face (flat,
+# nothing behind it: fan blades), +z toward the user.
+#   bar  10 wide x 5 thick, r4 round ends on the screws (inside the +-20 fan square)
+#   pad  axis-aligned, 5.9 thick: two bosses (11.0 apart, 2.0 tall) for the
+#        board, edges on X/Y, header edge up; zip-tie tab above the header,
+#        left of the bar, with a tunnel along x (tie wraps the front strap)
+# Print: as modelled, back face on the plate. Bosses and insert holes are
+# vertical; the only bridge is the 4 mm tunnel roof.
+
+_e = 0.01
+_hx = hole_dx / 2
+_bz0 = pad_t + boss_h           # boss face / board back, z = 7.9
+_s2 = sqrt(2)
+# bar along the (1,1) diagonal, built along x and turned 45 deg
+_bar = bx(-bar_len / 2, bar_len / 2, -bar_w / 2, bar_w / 2, 0, bar_t)
+  | add([cyl(bar_end_r, bar_t, segs=48, at=(s * bar_len / 2, 0, bar_t / 2)) for s in [-1, 1]])
+  | rot(0, 0, 45)
+_pad = bx(pad_x0, pad_x1, pad_y0, pad_y1, 0, pad_t)
+_tab = bx(pad_x0, tab_x1, pad_y1 - 0.5, tab_y1, 0, pad_t)
+_bosses = [zhole(s * _hx, br_hole_y, boss_r, pad_t - 0.5, _bz0) for s in [-1, 1]]
+_fan_holes = [zhole(s * fan_scr, s * fan_scr, m3_r, -1, bar_t + 1) for s in [-1, 1]]
+_ins = [ins_cutter(ins_depth) | rot(180, 0, 0) | move(s * _hx, br_hole_y, _bz0) for s in [-1, 1]]
+_tun = bx(pad_x0 - 1, tab_x1 + 1, tun_y0, tun_y1, tun_z0, tun_z1)
+_bracket_asm = _bar | add(_pad) | add(_tab) | add(_bosses) | cut(_fan_holes) | cut(_ins) | cut(_tun)
+
+# ---------------------------------------------------------------- asserts
+_fs = fan_size / 2
+assert grounded(_bracket_asm, z=0), "back face on the fan face (z=0), nothing behind it"
+assert abs(section_area(_bracket_asm, 0.02) - section_area(_bracket_asm, tun_z0 - 0.02)) < 0.01, "back face flat (same section at z=0.02 and 1.18)"
+assert clearance(_bracket_asm, bx(-60, 60, -60, 60, -10, 30) | cut(bx(-_fs, _fs, -_fs, _fs, -11, 31))) >= 0, "inside the fan's +-20 square"
+assert abs(size_x(_bracket_asm) - fan_size) < 0.001, "round ends reach exactly +-20"
+assert clearance(_bracket_asm, bx(-60, 60, -60, 60, bar_t + _e, 30) | cut(bx(pad_x0 - _e, pad_x1 + _e, pad_y0 - _e, tab_y1 + _e, 0, 40))) > 0, "bar 5.0 thick outside the pad"
+# fan screw holes: 3.4 dia on the (-16,-16)/(+16,+16) diagonal, 45.25 apart
+assert clearance(_bracket_asm, zhole(fan_scr, fan_scr, m3_r - _e, -1, 30)) > 0, "fan hole R 3.4 at (+16,+16), head/driver path open"
+assert clearance(_bracket_asm, zhole(-fan_scr, -fan_scr, m3_r - _e, -1, 30)) > 0, "fan hole L 3.4 at (-16,-16), head/driver path open"
+assert clearance(_bracket_asm, zhole(fan_scr, fan_scr, m3_r + _e, 1, 4)) < 0, "fan hole R dia <= 3.4"
+assert clearance(_bracket_asm, zhole(-fan_scr, -fan_scr, m3_r + _e, 1, 4)) < 0, "fan hole L dia <= 3.4"
+assert clearance(_bracket_asm, zhole(fan_scr, fan_scr, 2.75 + 0.25, bar_t + _e, 40)) > 0, "M3 head (5.5) + driver clear above screw R"
+assert clearance(_bracket_asm, zhole(-fan_scr, -fan_scr, 2.75 + 0.25, bar_t + _e, 40)) > 0, "M3 head (5.5) + driver clear above screw L"
+assert clearance(_bracket_asm, zhole(fan_scr, fan_scr, 2.75, bar_t - _e, bar_t + 1)) < 0, "head bears on the bar top"
+# bar stiffness: section across the bar >= 50 mm2 everywhere between the
+# screw holes and the pad (bar turned so its axis is z; section at s along it)
+_bz = _bracket_asm | rot(0, 0, -45) | rot(0, -90, 0)
+_sp0 = pad_x1 * _s2 + 0.5        # past the pad on the +x side (pad corner at x=y=8.5)
+_sn0 = -(-pad_y0) * _s2 - 0.5    # past the pad on the -x side (corner at x=y=-8)
+_sh = bar_len / 2 - m3_r - 0.05  # up to the edge of the screw hole
+assert section_area(_bz, _sp0) >= 49.99, "bar section >= 50 mm2 next to the pad (+)"
+assert section_area(_bz, (_sp0 + _sh) / 2) >= 49.99, "bar section >= 50 mm2 mid (+)"
+assert section_area(_bz, _sh) >= 49.99, "bar section >= 50 mm2 at screw hole R edge"
+assert section_area(_bz, _sn0) >= 49.99, "bar section >= 50 mm2 next to the pad (-)"
+assert section_area(_bz, (_sn0 - _sh) / 2) >= 49.99, "bar section >= 50 mm2 mid (-)"
+assert section_area(_bz, -_sh) >= 49.99, "bar section >= 50 mm2 at screw hole L edge"
+assert abs(bar_len - 45.2548) < 0.001, "screw centres 45.25 apart"
+assert connected(_bracket_asm), "bracket is one piece"
+# board bosses: 11.0 apart, 2.0 tall, 7.5 dia, insert 4.0 x 6.7 with 0.4 chamfer
+assert clearance(_bracket_asm, bx(-60, 60, -60, 60, _bz0 + _e, 40)) > 0, "boss faces at z=7.9"
+assert clearance(_bracket_asm, bx(-60, 60, -60, 60, pad_t + _e, 40) | cut([zhole(s * _hx, br_hole_y, boss_r + _e, 0, 50) for s in [-1, 1]])) > 0, "only the 7.5 bosses stand on the pad (2.0 tall)"
+assert clearance(_bracket_asm, zhole(_hx, br_hole_y, boss_r - _e, _bz0 - 0.2, _bz0 - _e) | cut(zhole(_hx, br_hole_y, ins_r + ins_chamfer + 0.1, 0, 40))) < 0, "boss B present"
+assert clearance(_bracket_asm, zhole(-_hx, br_hole_y, boss_r - _e, _bz0 - 0.2, _bz0 - _e) | cut(zhole(-_hx, br_hole_y, ins_r + ins_chamfer + 0.1, 0, 40))) < 0, "boss A present"
+assert clearance(_bracket_asm, zhole(-_hx, br_hole_y, ins_r - _e, _bz0 - ins_depth + _e, 40)) > 0, "insert A 4.0 x 6.7 at x=-5.5"
+assert clearance(_bracket_asm, zhole(_hx, br_hole_y, ins_r - _e, _bz0 - ins_depth + _e, 40)) > 0, "insert B 4.0 x 6.7 at x=+5.5"
+assert clearance(_bracket_asm, zhole(-_hx, br_hole_y, ins_r + _e, _bz0 - 3, _bz0 - ins_chamfer - 0.1)) < 0, "insert A dia <= 4.0"
+assert clearance(_bracket_asm, zhole(_hx, br_hole_y, ins_r + _e, _bz0 - 3, _bz0 - ins_chamfer - 0.1)) < 0, "insert B dia <= 4.0"
+assert clearance(_bracket_asm, zhole(-_hx, br_hole_y, ins_r - 0.5, _bz0 - ins_depth - _e, _bz0 - 1)) < 0, "insert A depth <= 6.7"
+assert clearance(_bracket_asm, zhole(_hx, br_hole_y, ins_r - 0.5, _bz0 - ins_depth - _e, _bz0 - 1)) < 0, "insert B depth <= 6.7"
+assert clearance(_bracket_asm, zhole(_hx, br_hole_y, ins_r + ins_chamfer - 0.05, _bz0 - _e, 40)) > 0, "insert chamfer 0.4"
+assert clearance(_bracket_asm, zhole(_hx, br_hole_y, ins_r + ins_chamfer + 0.05, _bz0 - _e, 40)) < 0, "insert chamfer <= 0.4"
+# min wall >= 1.2 around every hole (bores plugged, own mouth excluded)
+_plugs = _fan_holes + _ins + [_tun]
+_void = bx(-60, 60, -60, 60, 0, _bz0) | cut(_bracket_asm | add(_plugs))
+assert clearance(_void, zhole(-_hx, br_hole_y, ins_r, _bz0 - ins_depth, _bz0)) >= min_wall, "wall around insert A >= 1.2 (floor 1.2)"
+assert clearance(_void, zhole(_hx, br_hole_y, ins_r, _bz0 - ins_depth, _bz0)) >= min_wall, "wall around insert B >= 1.2 (floor 1.2)"
+_void_b = bx(-60, 60, -60, 60, 0, bar_t) | cut(_bracket_asm | add(_plugs))
+assert clearance(_void_b, zhole(fan_scr, fan_scr, m3_r, 0.001, bar_t - 0.001)) >= min_wall, "wall around fan hole R >= 1.2"
+assert clearance(_void_b, zhole(-fan_scr, -fan_scr, m3_r, 0.001, bar_t - 0.001)) >= min_wall, "wall around fan hole L >= 1.2"
+_void_t = bx(-60, 60, -60, 60, 0, pad_t) | cut(_bracket_asm | add(_plugs))
+assert clearance(_void_t | intersect(bx(pad_x0, tab_x1, -60, 60, -1, 40)), _tun | intersect(bx(pad_x0, tab_x1, -60, 60, -1, 40))) >= min_wall, "zip-tie tunnel walls (floor, strap, top) >= 1.2"
+assert clearance(_bracket_asm, bx(pad_x0 - 1, tab_x1 + 1, tun_y0 + _e, tun_y1 - _e, tun_z0 + _e, tun_z1 - _e)) > 0, "zip-tie tunnel 4.0 x 1.8 open at both ends"
+
+# ---------------------------------------------------------------- print part
+# printed as modelled: back face on the plate
+imu_bracket_x = _bracket_asm
+assert grounded(imu_bracket_x, z=0), "bracket lies on its back face on z=0"
+assert abs(section_area(imu_bracket_x, 0.02) - section_area(_bar | add(_pad) | add(_tab) | cut(_fan_holes), 0.02)) < 0.01, "first layer is the full outline (no overhang starts above it)"

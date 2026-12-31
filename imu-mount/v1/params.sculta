@@ -1,0 +1,70 @@
+# Shared dimensions for the IMU mount (all mm). Sculta has no include statement,
+# so build.sh prepends this file to every part script before evaluating it.
+units("mm")
+
+# --- Board (BaseCam IMU) ---------------------------------------------------
+board_x = 16.2          # connector edge length (box X)
+board_y = 14.1          # slide direction (box Y)
+board_t = 1.35
+comp_h = 0.85           # components above the board
+comp_margin = 1.0       # component-free border (needed under the lips)
+conn_h = 3.65           # connector height above the board
+conn_d = 3.0            # connector depth from the front (trailing) edge
+
+# --- Fits / hardware ---------------------------------------------------------
+clr = 0.15              # board clearance per side
+ins_r = 2.0             # heat-set insert hole radius (4.0 dia)
+ins_depth = 5.5
+ins_wall = 2.0          # min plastic around an insert hole
+m3_r = 1.7              # M3 clearance hole radius (3.4 dia)
+cb_r = 3.1              # counterbore radius (6.2 dia)
+cb_depth = 3.2
+min_wall = 1.2
+segs_hole = 32
+
+# --- Box (frame: x=0 pocket centre, y=0 back-block face, z=0 bottom) ---------
+pocket_x = board_x + 2 * clr        # 16.5
+pocket_y = board_y + 2 * clr        # 14.4
+floor_t = 1.6
+slot_h = 1.55
+slot_top = floor_t + slot_h         # 3.15
+lip_w = 0.8
+lip_end = 4.0                       # lips stop this far before the open end
+box_h = 8.5
+wall_l = 2.5                        # plain side wall (-X)
+wall_r = 8.5                        # side wall holding the cap insert (+X)
+back_d = 8.5                        # back block depth (Y), holds 2 inserts
+ins_dx = 10.0                       # box insert spacing along X
+ins_y = -back_d / 2                 # box insert centre Y
+box_x0 = -pocket_x / 2 - wall_l     # -10.75
+box_x1 = pocket_x / 2 + wall_r      #  16.75
+box_y0 = -back_d                    # -8.5
+box_y1 = pocket_y                   #  14.4 (open end)
+cap_ins_x = pocket_x / 2 + wall_r / 2   # 12.5, horizontal insert for the cap
+cap_ins_z = box_h / 2                   # 4.25
+
+# --- Cap (assembly frame = box frame) ----------------------------------------
+cap_t = 3.0
+preload = 0.1                       # tongue tip reaches 0.1 past the board edge
+tongue_tip = board_y - preload      # 14.0 from the back-block face
+tongue_z0 = floor_t + 0.1           # 1.7
+tongue_z1 = floor_t + board_t - 0.2 # 2.75: 0.2 below the connector body
+tongue_w = pocket_x - 0.4           # 16.1
+notch_w = 14.0
+notch_z0 = 3.0
+
+# --- Toolhead bracket (frame: x=0 fan centre line, y=0 top screw line,
+#     z=0 back face on the fan, +y up) ----------------------------------------
+fan_pitch = 32.0
+fan_hole_r = 19.0                   # 38 mm fan opening
+fan_cut_r = 19.25                   # cut-out with 0.25 margin
+fan_cy = -16.0
+plate_t = 3.0
+plate_w = 44.0
+plate_y0 = -6.0
+plate_y1 = 6.0
+tab_t = 6.0
+tab_y0 = 3.5                        # tab starts above the fan circle (top y=3.25)
+box_off_y = 4.0                     # box lower edge above the screw line
+box_on_y = box_off_y - box_y0       # box-frame -> bracket-frame Y shift (12.5)
+tab_y1 = box_off_y + (box_y1 - box_y0)  # tab as tall as the box (26.9)

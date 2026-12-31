@@ -1,0 +1,17 @@
+# Dummy MPU-6050 breakout for fit/assembly checks only (not printed).
+include("params.sculta")
+# Local frame: back face z=0, component side +z, holes at (+-5.5, 0),
+# hole line 5.5 from the edge opposite the header (y=-5.5), header edge y=+11.15.
+_by0 = -hole_edge
+_by1 = board_h - hole_edge
+_hy = _by1 - hdr_in
+_pcb = bx(-board_w / 2, board_w / 2, _by0, _by1, 0, board_t)
+  | cut([zhole(s * hole_dx / 2, 0, hole_d / 2, -1, board_t + 1) for s in [-1, 1]])
+_hdr = bx(-hdr_len / 2, hdr_len / 2, _hy - 1.25, _hy + 1.25, board_t, board_t + hdr_h)
+_joints = bx(-hdr_len / 2, hdr_len / 2, _hy - 0.8, _hy + 0.8, -joint_h, 0)
+_chip = bx(-2, 2, 2.5 - 2, 2.5 + 2, board_t, board_t + 0.9)
+imu_board = _pcb | add(_hdr) | add(_joints) | add(_chip) | color(0.1, 0.12, 0.15)
+_board_pcb = _pcb
+assert size_x(imu_board) == board_w, "board 17.2"
+assert size_y(imu_board) == board_h, "board 16.65"
+assert clearance(imu_board, zhole(hole_dx / 2, 0, hole_d / 2 - 0.01, -5, 5)) > 0, "board holes 3.0 at +-5.5"

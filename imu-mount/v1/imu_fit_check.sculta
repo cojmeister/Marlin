@@ -1,0 +1,39 @@
+# Fit check: board proxy in the box with the cap in place (box frame).
+# Evaluate as params + imu_box + imu_cap + this file (see build.sh).
+del("imu_cap")
+_bt = floor_t + board_t                      # board top, 2.95
+board = bx(-board_x / 2, board_x / 2, 0, board_y, floor_t, _bt)
+_comps = bx(-board_x / 2 + comp_margin, board_x / 2 - comp_margin, comp_margin, board_y - comp_margin, _bt, _bt + comp_h)
+_conn = bx(-board_x / 2, board_x / 2, board_y - conn_d, board_y, _bt, _bt + conn_h)
+cap_fit = _cap_asm
+board_parts = board | add(bx(-board_x / 2 + comp_margin, board_x / 2 - comp_margin, comp_margin, board_y - comp_margin, _bt - 0.1, _bt + comp_h)) | add(bx(-board_x / 2, board_x / 2, board_y - conn_d, board_y, _bt - 0.1, _bt + conn_h))
+
+_e = 0.01
+# seated board (on the floor, against the back wall): touches, never interferes
+assert clearance(board, imu_box) >= 0, "seated board does not interfere with the box"
+# floating board (0.1 off floor and back wall): >= 0.1 to the box everywhere
+assert clearance(board | move(0, 0.1, 0.1), imu_box) >= 0.0999, "board-to-box clearance >= 0.1"
+# play: 0.15 per side in X, 0.2 under the lips in Z; lips stop the board lifting
+assert clearance(board | move(clr - _e, 0, 0), imu_box) >= 0, "+X play 0.15"
+assert clearance(board | move(-clr + _e, 0, 0), imu_box) >= 0, "-X play 0.15"
+assert clearance(board | move(clr + _e, 0, 0), imu_box) < 0, "+X play <= 0.15"
+assert clearance(board | move(0, 0, slot_h - board_t - _e), imu_box) >= 0, "lift play 0.2"
+assert clearance(board | move(0, 0, slot_h - board_t + _e), imu_box) < 0, "lips stop the board lifting"
+# the cap tongue contacts (presses) the board's front edge
+assert clearance(board, cap_fit) <= 0.05, "cap tongue contacts the board"
+# the cap seats flush on the box front face (no box/cap interference)
+assert clearance(imu_box, cap_fit) >= 0, "cap does not interfere with the box"
+# components and connector clear the lips and the cap
+assert clearance(_comps, imu_box) >= 0.2, "components clear the lips by >= 0.2"
+assert clearance(_comps, cap_fit) >= 0.2, "components clear the cap by >= 0.2"
+assert clearance(_conn, cap_fit) >= 0.2, "connector clears the cap/tongue by >= 0.2"
+assert clearance(_conn, imu_box) >= clr - 0.001, "connector clears the box (side walls 0.15, lips >= 0.2)"
+assert clearance(_conn, bx(-pocket_x / 2, pocket_x / 2, 0, pocket_y - lip_end, slot_top, box_h) | intersect(imu_box)) >= 0.2, "connector clears the lips by >= 0.2"
+# slide-in path: the board slides in along -Y from 20 mm out without hitting anything
+assert slide_clear(board_parts | move(0, 20, 0.1), imu_box, dir=(0, -1, 0), dist=19.99) , "board slides in"
+
+imu_box_fit = imu_box | color(0.55, 0.65, 0.8)
+cap_fit = cap_fit | color(0.9, 0.6, 0.2) | intent("seated")   # 0.1 tongue preload into the board is intended
+board = board_parts | color(0.1, 0.55, 0.25)
+del("imu_box")
+del("board_parts")

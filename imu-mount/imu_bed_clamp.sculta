@@ -1,0 +1,92 @@
+# Bed clamp (Y axis): C-clamp on the bed's front edge, board on its front face.
+include("params.sculta")
+# Assembly frame: x along the bed front edge (clamp centred on x=0), y=0 spine
+# inner face, +y into the bed, z=0 top of the lower jaw, +z up.
+# The bed slides into the 6.5 jaw gap (its edge stops on the 1.0 root
+# chamfers); an M3 x 10 from below (insert in the lower jaw, 4 mm in from the
+# spine) presses the bed up against the 4 mm upper jaw.
+# Print: lying on its side (x=-15 face on the plate). The C profile is then in
+# the print XY plane, so jaws and gap need no support and the clamp load runs
+# along the layers. Bosses/insert holes end up horizontal; the bosses are
+# teardrops with the point down (-x). The zip-tie ear is on the +x end (top).
+
+_e = 0.01
+_cw = clamp_w / 2
+# C profile in the YZ plane (y, z), extruded along x
+_prof = [(-spine_t, clamp_bot), (lj_depth, clamp_bot), (lj_depth, -lead), (lj_depth - lead, 0),
+         (root_ch, 0), (0, root_ch), (0, jaw_gap - root_ch), (root_ch, jaw_gap),
+         (uj_reach - lead, jaw_gap), (uj_reach, jaw_gap + lead),
+         (uj_reach, clamp_top), (-spine_t, clamp_top)]
+_body = extrude2d(_prof, -_cw, _cw, plane="yz")
+# zip-tie ear: spine-only tab past the +x end, window through it along y
+_ear = bx(_cw - 0.5, _cw + ear_w, -spine_t, 0, clamp_bot, 0)
+_zt = bx(_cw + 0.5, _cw + 0.5 + zt_w, -spine_t - 1, 1, zt_z0, zt_z1)
+_by0 = -spine_t - boss_h          # boss face (board back) y = -8
+# bosses: axis along y, teardrop point toward -x (down when printed)
+_bosses = [extrude2d(tear2d(s * hole_dx / 2, cl_hole_z, boss_r, 180), _by0, -spine_t + 0.5, plane="xz") for s in [-1, 1]]
+# board inserts: from the boss face toward +y, 6.7 deep
+_ins = [ins_cutter(ins_depth) | rot(-90, 0, 0) | move(s * hole_dx / 2, _by0, cl_hole_z) for s in [-1, 1]]
+# clamp screw insert: 4.0 hole through the 6.7 lower jaw (= ins_len + 1),
+# insert pressed in flush from below, 1 mm of free hole above it
+_cs = [ins_cutter(lj_t + 1) | move(0, clamp_scr_y, clamp_bot)]
+_clamp_asm = _body | add(_ear) | add(_bosses) | cut(_ins) | cut(_cs) | cut(_zt)
+
+# ---------------------------------------------------------------- asserts
+_hx = hole_dx / 2
+# overall envelope
+assert abs(size_x(_clamp_asm) - (clamp_w + ear_w)) < 0.001, "clamp 30 wide + zip-tie ear"
+assert abs(size_z(_clamp_asm) - (clamp_top - clamp_bot)) < 0.001, "clamp height"
+# jaw gap 6.5: free between z=0 and 6.5 over the jaw overlap, jaws touch both planes
+assert clearance(_clamp_asm, bx(-_cw - 1, _cw + 1, root_ch + _e, 40, _e, jaw_gap - _e)) > 0, "jaw gap >= 6.5 (past the root chamfers)"
+assert clearance(_clamp_asm, bx(-_cw - 1, _cw + 1, 0.2, 0.4, 0.2, 0.4)) < 0, "lower root chamfer present"
+assert clearance(_clamp_asm, bx(-_cw - 1, _cw + 1, 0.2, 0.4, jaw_gap - 0.4, jaw_gap - 0.2)) < 0, "upper root chamfer present"
+assert clearance(_clamp_asm, bx(-_cw - 1, _cw + 1, _e, 40, root_ch + _e, jaw_gap - root_ch - _e)) > 0, "root chamfers <= 1.0"
+assert clearance(_clamp_asm, bx(-_cw - 1, _cw + 1, 1, 6, -1, _e)) < 0, "lower jaw top at z=0"
+assert clearance(_clamp_asm, bx(-_cw - 1, _cw + 1, 1, 6, jaw_gap - _e, jaw_gap + 1)) < 0, "upper jaw underside at z=6.5"
+assert clearance(_clamp_asm, bx(-_cw - 1, _cw + 1, uj_reach + _e, 40, jaw_gap - 1, 40)) > 0, "upper jaw reaches 8"
+assert clearance(_clamp_asm, bx(-_cw - 1, _cw + 1, -1, 40, clamp_top + _e, 40)) > 0, "upper jaw top at 10.5 (4 thick)"
+assert clearance(_clamp_asm, bx(-_cw - 1, _cw + 1, lj_depth + _e, 40, -40, 40)) > 0, "lower jaw 12 deep"
+# bed stack (5.25) and bare alu (4.25) fit the gap
+assert clearance(_clamp_asm, bx(-60, 60, root_ch, 80, jaw_gap - bed_stack, jaw_gap)) >= 0, "5.25 bed stack fits"
+assert clearance(_clamp_asm, bx(-60, 60, root_ch, 80, jaw_gap - bed_alu, jaw_gap)) >= 0, "4.25 bare bed fits"
+# only the upper jaw stands above the bed top plane (z = jaw_gap)
+assert abs(size_z(_clamp_asm | intersect(bx(-100, 100, -100, 100, jaw_gap, 100))) - uj_t) < 0.001, "only the 4 mm upper jaw above the bed surface"
+# bosses: 11.0 apart, 2.0 tall from the front face, 7.5 dia
+assert clearance(_clamp_asm, bx(-_cw - 1, _cw + 1, -40, _by0 - _e, -40, 40)) > 0, "boss faces at y=-8 (2.0 tall)"
+assert clearance(_clamp_asm, bx(-_cw - 1, _cw + ear_w + 1, -40, -spine_t - _e, clamp_bot - 1, cl_hole_z - boss_r - _e)) > 0, "nothing but bosses ahead of the spine face (lower)"
+assert clearance(_clamp_asm, yhole(-_hx, cl_hole_z, boss_r - _e, _by0 + _e, _by0 + 0.5) | cut(yhole(-_hx, cl_hole_z, ins_r + ins_chamfer + 0.05, -40, 40))) < 0, "boss A present"
+assert clearance(_clamp_asm, bx(-40, 40, -40, -spine_t - _e, cl_hole_z + boss_r + _e, 40)) > 0, "boss top edge r3.75"
+assert clearance(_clamp_asm, bx(_hx + boss_r + _e, 40, -40, -spine_t - _e, -40, 40)) > 0, "boss B outer edge r3.75"
+assert clearance(_clamp_asm, yhole(_hx, cl_hole_z, boss_r - _e, _by0 + _e, -spine_t) | cut(yhole(_hx, cl_hole_z, ins_r + ins_chamfer + 0.1, -40, 40))) < 0, "boss B present"
+assert clearance(_clamp_asm, bx(-40, 40, -40, -spine_t - _e, -40, cl_hole_z - boss_r - _e)) > 0, "boss bottom edge r3.75"
+# board inserts: 4.0 dia, 6.7 deep, 11.0 apart, 0.4 chamfer
+assert clearance(_clamp_asm, yhole(-_hx, cl_hole_z, ins_r - _e, -40, _by0 + ins_depth - _e)) > 0, "insert A 4.0 x 6.7 at x=-5.5"
+assert clearance(_clamp_asm, yhole(_hx, cl_hole_z, ins_r - _e, -40, _by0 + ins_depth - _e)) > 0, "insert B 4.0 x 6.7 at x=+5.5"
+assert clearance(_clamp_asm, yhole(-_hx, cl_hole_z, ins_r + _e, _by0 + ins_chamfer + 0.1, _by0 + 3)) < 0, "insert A dia <= 4.0"
+assert clearance(_clamp_asm, yhole(_hx, cl_hole_z, ins_r + _e, _by0 + ins_chamfer + 0.1, _by0 + 3)) < 0, "insert B dia <= 4.0"
+assert clearance(_clamp_asm, yhole(-_hx, cl_hole_z, ins_r - 0.5, _by0 + 1, _by0 + ins_depth + _e)) < 0, "insert A depth <= 6.7"
+assert clearance(_clamp_asm, yhole(_hx, cl_hole_z, ins_r - 0.5, _by0 + 1, _by0 + ins_depth + _e)) < 0, "insert B depth <= 6.7"
+assert clearance(_clamp_asm, yhole(_hx, cl_hole_z, ins_r + ins_chamfer - 0.05, -40, _by0 + _e)) > 0, "insert chamfer 0.4"
+assert clearance(_clamp_asm, yhole(_hx, cl_hole_z, ins_r + ins_chamfer + 0.05, -40, _by0 + _e)) < 0, "insert chamfer <= 0.4"
+# clamp screw: 4.0 insert hole through the 6.7 lower jaw, 4.0 from the spine
+assert clearance(_clamp_asm, zhole(0, clamp_scr_y, ins_r - _e, -40, jaw_gap - _e)) > 0, "clamp insert hole 4.0 through (6.7 = ins_len + 1)"
+assert clearance(_clamp_asm, zhole(0, clamp_scr_y, ins_r + _e, clamp_bot + 1, -1)) < 0, "clamp insert dia <= 4.0"
+assert clearance(_clamp_asm, zhole(0, clamp_scr_y + 0.05, ins_r, clamp_bot + 1, -1)) < 0, "clamp screw axis at y=4"
+assert abs(-clamp_bot - (ins_len + 1)) < 0.001, "clamp insert hole depth = ins_len + 1"
+# min wall >= 1.2 around every hole (distance from each bore to empty space,
+# bores plugged, own mouth excluded)
+_plugs = _ins + _cs + [_zt]
+_void = bx(-40, 40, -40, 40, -40, 40) | cut(_clamp_asm | add(_plugs))
+_void_b = bx(-40, 40, _by0, 40, -40, 40) | cut(_clamp_asm | add(_plugs))
+assert clearance(_void_b, yhole(-_hx, cl_hole_z, ins_r, _by0, _by0 + ins_depth)) >= min_wall, "wall around insert A >= 1.2"
+assert clearance(_void_b, yhole(_hx, cl_hole_z, ins_r, _by0, _by0 + ins_depth)) >= min_wall, "wall around insert B >= 1.2"
+assert clearance(bx(-40, 40, -40, 40, clamp_bot, 0) | cut(_clamp_asm | add(_plugs)), zhole(0, clamp_scr_y, ins_r, clamp_bot, 0)) >= min_wall, "wall around the clamp insert >= 1.2"
+assert clearance(bx(-40, 40, -spine_t, 0, -40, 40) | cut(_clamp_asm | add(_plugs)), _zt | intersect(bx(-40, 40, -spine_t, 0, -40, 40))) >= min_wall, "zip-tie window walls >= 1.2"
+assert clearance(_clamp_asm, bx(_cw + 0.5 + _e, _cw + 0.5 + zt_w - _e, -40, 40, zt_z0 + _e, zt_z1 - _e)) > 0, "zip-tie window 2.0 x 4.0 open, free air behind"
+
+# ---------------------------------------------------------------- print part
+# lie on the x=-15 side: rot(0,-90,0) maps +x -> +z, teardrop points down
+imu_bed_clamp = _clamp_asm | rot(0, -90, 0) | align(z, min, 0)
+assert grounded(imu_bed_clamp, z=0), "clamp lies on its side on z=0"
+assert abs(section_area(imu_bed_clamp, 0.1) - volume(_body) / clamp_w) < 0.01, "first layer is the full C profile"
+assert connected(imu_bed_clamp), "clamp is one piece"

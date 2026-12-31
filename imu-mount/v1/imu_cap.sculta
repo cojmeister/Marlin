@@ -1,0 +1,42 @@
+# IMU box end cap. Evaluate with params.sculta prepended (see build.sh).
+# Modelled in the box frame (_cap_asm), then laid on its outer face to print.
+# One M3 x 8 screw along Y through the cap into the box's horizontal insert
+# (x=12.5, z=4.25). The tongue reaches 0.1 past the board's front edge, so the
+# screw pulls the cap against the board and the board against the back wall.
+
+def bx(x0, x1, y0, y1, z0, z1) = box(x1 - x0, y1 - y0, z1 - z0, at=((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
+def yhole(x, z, r, y0, y1) = cyl(r, y1 - y0, segs=segs_hole, axis=y, at=(x, (y0 + y1) / 2, z))
+
+# ---------------------------------------------------------------- geometry
+_plate = bx(box_x0, box_x1, pocket_y, pocket_y + cap_t, 0, box_h)
+_tongue = bx(-tongue_w / 2, tongue_w / 2, tongue_tip, pocket_y + 0.5, tongue_z0, tongue_z1)
+_notch = bx(-notch_w / 2, notch_w / 2, pocket_y - 1, pocket_y + cap_t + 1, notch_z0, box_h + 1)
+_cap_asm = _plate
+  | add(_tongue)
+  | cut(_notch)
+  | cut(yhole(cap_ins_x, cap_ins_z, m3_r, pocket_y - 1, pocket_y + cap_t + 1))
+
+imu_cap = _cap_asm | rot(-90, 0, 0) | align(z, min, 0)
+
+# ---------------------------------------------------------------- asserts
+_e = 0.01
+assert grounded(imu_cap, z=0), "cap lies flat on its outer face"
+assert size_x(_cap_asm) == box_x1 - box_x0, "cap as wide as the box"
+assert size_z(_cap_asm) == box_h, "cap as tall as the box"
+assert size_y(_cap_asm) == cap_t + pocket_y - tongue_tip, "plate + tongue depth"
+# tongue tip 0.1 past the board edge (14.0 from the back-block face)
+assert clearance(_cap_asm, bx(box_x0 - 1, box_x1 + 1, tongue_tip - 5, tongue_tip - _e, -1, box_h + 1)) > 0, "tongue tip at y>=14.0"
+assert clearance(_cap_asm, bx(box_x0 - 1, box_x1 + 1, tongue_tip - 5, tongue_tip + _e, -1, box_h + 1)) < 0, "tongue tip at y=14.0"
+# tongue at board height, inside the slot (z 1.6..3.15) and inside the pocket width
+assert clearance(_cap_asm, bx(box_x0 - 1, box_x1 + 1, tongue_tip - 1, pocket_y - _e, -1, floor_t + _e)) > 0, "tongue clears the floor"
+assert clearance(_cap_asm, bx(box_x0 - 1, box_x1 + 1, tongue_tip - 1, pocket_y - _e, tongue_z1 + _e, box_h + 1)) > 0, "tongue top <= 2.75 (under the connector)"
+assert clearance(_cap_asm, bx(-pocket_x / 2 - 5, -pocket_x / 2 + 0.2 - _e, tongue_tip - 1, pocket_y - _e, -1, box_h + 1)) > 0, "tongue 0.2 off the -X pocket wall"
+assert clearance(_cap_asm, bx(pocket_x / 2 - 0.2 + _e, pocket_x / 2 + 5, tongue_tip - 1, pocket_y - _e, -1, box_h + 1)) > 0, "tongue 0.2 off the +X pocket wall"
+assert slot_top >= tongue_z1, "tongue below the slot top"
+# cable notch >= 12 wide over the connector, open to the top
+assert notch_w >= 12, "notch at least 12 wide"
+assert clearance(_cap_asm, bx(-notch_w / 2 + _e, notch_w / 2 - _e, pocket_y - 1, 30, notch_z0 + _e, box_h + 1)) > 0, "notch open"
+assert clearance(_cap_asm, bx(-notch_w / 2 - _e, notch_w / 2 + _e, pocket_y + _e, 30, notch_z0 + 1, box_h + 1)) < 0, "notch width = notch_w"
+# M3 clearance hole 3.4 on the box's cap-insert axis
+assert clearance(_cap_asm, yhole(cap_ins_x, cap_ins_z, m3_r - _e, pocket_y - 1, 30)) > 0, "cap screw hole >= 3.4 on the insert axis"
+assert clearance(_cap_asm, yhole(cap_ins_x, cap_ins_z, m3_r + _e, pocket_y - 1, 30)) < 0, "cap screw hole <= 3.4"

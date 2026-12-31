@@ -1,0 +1,43 @@
+# X (toolhead) assembly check: diagonal bar on two fan screws, board on the
+# bosses, 40x40x10 fan proxy (screws at +-16).
+include("params.sculta")
+include("imu_board.sculta")
+include("imu_bracket_x.sculta")
+del("imu_bracket_x")
+_e = 0.01
+_hx = hole_dx / 2
+_fs = fan_size / 2
+# board: back face on the boss faces, edges on X/Y, header edge up
+_brd = imu_board | move(0, br_hole_y, _bz0)
+_pcb_b = _board_pcb | move(0, br_hole_y, _bz0)
+_fan = bx(-_fs, _fs, -_fs, _fs, -10, 0)
+  | cut(cyl(fan_hole_r, 30, segs=96, at=(0, 0, 0)))
+  | cut([zhole(sx * fan_scr, sy * fan_scr, m3_r, -20, 5) for (sx, sy) in [(-1, -1), (1, 1), (-1, 1), (1, -1)]])
+# fan screws through the bar: M3 socket head 5.5 x 3 on the bar top
+_fscr = [zhole(s * fan_scr, s * fan_scr, 1.45, -10, bar_t) | add(zhole(s * fan_scr, s * fan_scr, 2.75, bar_t, bar_t + 3)) for s in [-1, 1]]
+_bsh = [zhole(s * _hx, br_hole_y, 1.45, _bz0 + board_t - board_screw_len, _bz0 + board_t) | add(zhole(s * _hx, br_hole_y, 2.75, _bz0 + board_t, _bz0 + board_t + 3)) for s in [-1, 1]]
+
+assert clearance(_brd, _bracket_asm) >= 0, "board does not intersect the bracket"
+assert clearance(_pcb_b, _bracket_asm) <= 0.001, "board rests on the bosses (touching)"
+assert clearance(_brd, _bracket_asm | cut([zhole(s * _hx, br_hole_y, boss_r + 0.1, pad_t - 0.01, _bz0 + 0.1) for s in [-1, 1]])) >= boss_h - joint_h - 0.001, "board touches only the bosses (back joints clear the pad)"
+assert abs(size_x(_brd) - board_w) < 0.001, "board edges on X/Y (unrotated)"
+assert clearance(_brd, bx(-60, 60, -60, 60, -60, 60) | cut(bx(-_fs, _fs, -_fs, _fs, -61, 61))) > 0, "board inside the fan's +-20 square"
+assert clearance(_brd, _tun) > 0, "zip-tie tunnel clear of the board"
+assert clearance(_brd, bx(-60, 60, tun_y0, 60, -60, 60)) > 0, "tunnel above the board's header edge"
+assert clearance(_fan, _bracket_asm) >= 0, "bracket back face on the fan, nothing inside it"
+assert clearance(_fscr[0], _bracket_asm) >= 0, "fan screw L passes and its head seats"
+assert clearance(_fscr[1], _bracket_asm) >= 0, "fan screw R passes and its head seats"
+assert clearance(_fscr[1], _bracket_asm) <= 0.001, "fan screw R head on the bar top"
+assert clearance(zhole(fan_scr, fan_scr, 2.75, bar_t + _e, 60), _bracket_asm | add(_brd)) > 0, "screw R: head + driver path open from the front"
+assert clearance(zhole(-fan_scr, -fan_scr, 2.75, bar_t + _e, 60), _bracket_asm | add(_brd)) > 0, "screw L: head + driver path open from the front"
+assert fan_scr_extra == bar_t, "fan screws 5 mm longer (bar thickness)"
+assert clearance(_bsh[0], _bracket_asm) > 0, "M3 x 8 board screw A on the insert axis, tip short of the floor"
+assert clearance(_bsh[1], _bracket_asm) > 0, "M3 x 8 board screw B on the insert axis, tip short of the floor"
+assert clearance(_bsh[0], _brd) >= 0, "M3 x 8 board screw A passes the board hole"
+
+# display in printer axes (x right, y back, z up): rot(90,0,0)
+bracket = _bracket_asm | rot(90, 0, 0) | color(0.85, 0.85, 0.9)
+board = _brd | rot(90, 0, 0)
+fan = _fan | rot(90, 0, 0) | color(0.2, 0.2, 0.22)
+screws = _fscr[0] | add(_fscr[1]) | add(_bsh) | rot(90, 0, 0) | color(0.6, 0.6, 0.62)
+del("imu_board")
